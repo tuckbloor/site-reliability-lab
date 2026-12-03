@@ -57,3 +57,21 @@
 .sre-control-task button {
     align-self: end;
 }
+
+.sre-control-confirm .sre-release-comment {
+    display: block;
+    width: 100%;
+    min-height: 64px;
+    resize: vertical;
+    border: 1px solid #bb9f8e;
+    border-radius: 6px;
+    background: #fffdf7;
+    padding: 8px 12px;
+    color: var(--sre-ink);
+}
+
+.sre-control-confirm .sre-release-comment:focus-visible {
+    border-color: #a4341a;
+    outline: 2px solid #a4341a;
+    outline-offset: 2px;
+}

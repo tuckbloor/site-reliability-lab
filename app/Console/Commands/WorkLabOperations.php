@@ -88,11 +88,17 @@ final class WorkLabOperations extends Command
         $status = 'failed';
         $summary = 'Operation failed. Check the Windows worker log for details.';
         $log = storage_path("logs/lab-operation-{$operation->id}.log");
+        $release = [];
 
         try {
             $arguments = $this->operationArguments($operation);
             $shell = (string) config('lab.powershell');
-            $process = new Process([$shell, '-NoProfile', '-NonInteractive', '-File', ...$arguments], base_path(), timeout: 900);
+            $process = new Process(
+                [$shell, '-NoProfile', '-NonInteractive', '-File', ...$arguments],
+                base_path(),
+                ['LAB_RELEASE_COMMENT' => $operation->comment ?? false],
+                timeout: 900,
+            );
             $process->start(static function (string $type, string $buffer) use ($log): void {
                 file_put_contents($log, $buffer, FILE_APPEND | LOCK_EX);
             });
@@ -103,19 +109,37 @@ final class WorkLabOperations extends Command
                 } catch (Throwable) {
                     // An operation can continue if the heartbeat store is temporarily unavailable.
                 }
+                if ($operation->action === 'publish_deploy') {
+                    $progress = $this->releaseProgress($process->getOutput());
+                    if ($progress !== $release) {
+                        $release = $progress;
+                        $operation->update([
+                            ...$release,
+                            'summary' => isset($release['github_run_id']) ? 'GitHub CI started. Deployment waits for it to pass.' : 'Commit published. Waiting for GitHub CI.',
+                        ]);
+                    }
+                }
+
                 $process->checkTimeout();
                 sleep(3);
             }
 
+            $output = $process->getOutput();
+            if ($operation->action === 'publish_deploy') {
+                $release = $this->releaseProgress($output);
+                if (preg_match('/^Release result: ([a-zA-Z0-9 .;]{1,200})\r?$/m', $output, $reason)) {
+                    $summary = $reason[1];
+                }
+            }
             if ($process->isSuccessful()) {
                 $status = 'succeeded';
-                $summary = $this->successSummary($operation, $process->getOutput());
+                $summary = $this->successSummary($operation, $output);
             }
         } catch (Throwable $exception) {
             Log::warning('Lab operation failed.', ['id' => $operation->id, 'type' => $exception::class]);
         }
 
-        $operation->update(['status' => $status, 'summary' => $summary, 'finished_at' => now()]);
+        $operation->update([...$release, 'status' => $status, 'summary' => $summary, 'finished_at' => now()]);
     }
 
     /** @return list<string> */
@@ -134,9 +158,24 @@ final class WorkLabOperations extends Command
             'backup' => [base_path('ops/verify-mysql-backup.ps1'), '-BackupOnly'],
             'restore_drill' => [base_path('ops/verify-mysql-backup.ps1'), '-RestoreLatest'],
             'deploy' => [base_path('ops/release-lab.ps1')],
+            'publish_deploy' => [base_path('ops/publish-lab-release.ps1')],
             'rollback' => [base_path('ops/release-lab.ps1'), '-Rollback'],
             default => throw new \InvalidArgumentException('Unsupported operation.'),
         };
+    }
+
+    /** @return array{commit_sha?: string, github_run_id?: string} */
+    private function releaseProgress(string $output): array
+    {
+        $release = [];
+        if (preg_match('/^Published commit ([a-f0-9]{40})\r?$/m', $output, $commit)) {
+            $release['commit_sha'] = $commit[1];
+        }
+        if (preg_match('/^GitHub CI run (\d+)\r?$/m', $output, $run)) {
+            $release['github_run_id'] = $run[1];
+        }
+
+        return $release;
     }
 
     private function successSummary(LabOperation $operation, string $output): string

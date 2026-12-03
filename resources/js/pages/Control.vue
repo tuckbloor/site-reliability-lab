@@ -18,6 +18,7 @@ type Action =
     | 'backup'
     | 'restore_drill'
     | 'deploy'
+    | 'publish_deploy'
     | 'rollback';
 type Operation = {
     id: number;
@@ -26,6 +27,9 @@ type Operation = {
     target: string | null;
     status: 'queued' | 'running' | 'succeeded' | 'failed';
     summary: string | null;
+    comment: string | null;
+    commit_sha: string | null;
+    github_run_id: number | null;
     created_at: string;
 };
 type Queue = { workerOnline: boolean; operations: Operation[] };
@@ -52,6 +56,7 @@ const labels: Record<Action, string> = {
     backup: 'Back up MySQL',
     restore_drill: 'Verify a restore',
     deploy: 'Build and deploy',
+    publish_deploy: 'Publish and deploy',
     rollback: 'Roll back release',
 };
 
@@ -70,7 +75,11 @@ const actions: { action: Action; text: string }[] = [
     },
     {
         action: 'deploy',
-        text: 'Build the current host checkout and roll the image out to Kubernetes and Docker.',
+        text: 'Build the current checkout and roll it out to Docker and Kubernetes locally.',
+    },
+    {
+        action: 'publish_deploy',
+        text: 'Name the commit, push to private GitHub main, wait for CI, and deploy that exact revision.',
     },
     {
         action: 'rollback',
@@ -88,7 +97,16 @@ const form = useForm<{
     action: Action;
     target: string | null;
     current_password: string;
-}>({ action: 'backup', target: null, current_password: '' });
+    comment: string;
+}>({ action: 'backup', target: null, current_password: '', comment: '' });
+const requiresComment = computed(
+    () =>
+        selected.value !== null &&
+        ['deploy', 'publish_deploy', 'rollback'].includes(
+            selected.value.action,
+        ),
+);
+const releaseRepository = 'https://github.com/tuckbloor/site-reliability-lab';
 const busy = computed(
     () =>
         queue.value?.operations.some((operation) =>
@@ -132,7 +150,7 @@ async function refresh() {
 
 function select(action: Action, target: string | null = null) {
     form.clearErrors();
-    form.reset('current_password');
+    form.reset('current_password', 'comment');
     selected.value = { action, target };
     notice.value = '';
     requestAnimationFrame(() => confirmation.value?.focus());
@@ -140,7 +158,7 @@ function select(action: Action, target: string | null = null) {
 
 function cancel() {
     selected.value = null;
-    form.reset('current_password');
+    form.reset('current_password', 'comment');
     form.clearErrors();
 }
 
@@ -238,6 +256,34 @@ onUnmounted(() => {
                     >
                 </h2>
                 <form @submit.prevent="submit">
+                    <div v-if="requiresComment" class="mb-4">
+                        <label for="release-comment">Release comment</label>
+                        <textarea
+                            id="release-comment"
+                            v-model="form.comment"
+                            name="release_note"
+                            class="sre-release-comment"
+                            rows="2"
+                            maxlength="160"
+                            autocomplete="off"
+                            data-1p-ignore
+                            data-lpignore="true"
+                            required
+                            placeholder="Describe the release in one line"
+                            aria-describedby="release-comment-help"
+                        ></textarea>
+                        <p
+                            id="release-comment-help"
+                            class="sre-monitor-note mt-1"
+                        >
+                            {{
+                                selected.action === 'publish_deploy'
+                                    ? 'This becomes the GitHub commit message. Publishing pushes to main in the private lab repository and waits for CI before deployment.'
+                                    : 'This appears in the operations log.'
+                            }}
+                        </p>
+                        <InputError :message="form.errors.comment" />
+                    </div>
                     <label for="control-password"
                         >Confirm with your current password</label
                     >
@@ -418,7 +464,45 @@ onUnmounted(() => {
                                         >{{ operation.status }}</span
                                     >
                                 </td>
-                                <td>{{ operation.summary ?? '–' }}</td>
+                                <td>
+                                    <p
+                                        v-if="operation.comment"
+                                        class="font-semibold break-words"
+                                    >
+                                        {{ operation.comment }}
+                                    </p>
+                                    <p>{{ operation.summary ?? '–' }}</p>
+                                    <div
+                                        v-if="
+                                            operation.commit_sha ||
+                                            operation.github_run_id
+                                        "
+                                        class="mt-1 flex flex-wrap gap-3"
+                                    >
+                                        <a
+                                            v-if="operation.commit_sha"
+                                            class="sre-text-link"
+                                            :href="
+                                                releaseRepository +
+                                                '/commit/' +
+                                                operation.commit_sha
+                                            "
+                                            >{{
+                                                operation.commit_sha.slice(0, 7)
+                                            }}</a
+                                        >
+                                        <a
+                                            v-if="operation.github_run_id"
+                                            class="sre-text-link"
+                                            :href="
+                                                releaseRepository +
+                                                '/actions/runs/' +
+                                                operation.github_run_id
+                                            "
+                                            >GitHub Actions</a
+                                        >
+                                    </div>
+                                </td>
                                 <td>
                                     <time :datetime="operation.created_at">{{
                                         new Date(

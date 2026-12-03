@@ -18,7 +18,7 @@ final class LabOperationsController
         return response()->json([
             'workerOnline' => Cache::has('sre-lab:operation-worker'),
             'operations' => LabOperation::query()->latest('id')->limit(15)->get([
-                'id', 'actor', 'action', 'target', 'status', 'summary', 'created_at', 'started_at', 'finished_at',
+                'id', 'actor', 'action', 'target', 'status', 'summary', 'comment', 'commit_sha', 'github_run_id', 'created_at', 'started_at', 'finished_at',
             ]),
         ])->header('Cache-Control', 'no-store');
     }
@@ -43,6 +43,7 @@ final class LabOperationsController
                     'actor' => Str::limit((string) $user?->getAttribute('name'), 110),
                     'action' => $data['action'],
                     'target' => $data['target'] ?? null,
+                    'comment' => $data['comment'] ?? null,
                     'status' => 'queued',
                 ]);
             });

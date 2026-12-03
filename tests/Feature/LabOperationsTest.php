@@ -53,19 +53,44 @@ test('status polling leaves the operation submission limit available', function 
 
     $this->post(route('control.store'), [
         'action' => 'deploy',
+        'comment' => 'Verify the dashboard release',
         'current_password' => 'password',
     ])->assertRedirect(route('control.index'));
 
     for ($attempt = 0; $attempt < 4; $attempt++) {
         $this->postJson(route('control.store'), [
             'action' => 'deploy',
+            'comment' => 'Verify the dashboard release',
             'current_password' => 'password',
         ])->assertUnprocessable();
     }
 
     $this->postJson(route('control.store'), [
         'action' => 'deploy',
+        'comment' => 'Verify the dashboard release',
         'current_password' => 'password',
     ])->assertTooManyRequests();
     $this->getJson(route('control.status'))->assertOk();
+});
+
+test('publishing requires an operator release comment and stores it in the activity log', function () {
+    $user = User::factory()->create();
+    config(['lab.operator_ids' => (string) $user->id]);
+    Cache::put('sre-lab:operation-worker', true, 15);
+
+    $this->actingAs($user)->postJson(route('control.store'), [
+        'action' => 'publish_deploy',
+        'current_password' => 'password',
+    ])->assertUnprocessable()->assertJsonValidationErrors('comment');
+
+    $this->post(route('control.store'), [
+        'action' => 'publish_deploy',
+        'comment' => 'Improve dashboard release controls',
+        'current_password' => 'password',
+    ])->assertRedirect(route('control.index'));
+
+    $this->getJson(route('control.status'))->assertOk()
+        ->assertJsonPath('operations.0.comment', 'Improve dashboard release controls')
+        ->assertJsonPath('operations.0.action', 'publish_deploy')
+        ->assertJsonPath('operations.0.github_run_id', null);
 });
