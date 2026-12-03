@@ -43,6 +43,7 @@ jobs:
           SESSION_DRIVER: array
         run: |
           npm ci
+          php artisan wayfinder:generate --with-form --no-interaction
           npm run types:check
           npm run build
 
