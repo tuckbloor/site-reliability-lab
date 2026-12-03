@@ -10,6 +10,47 @@ One Laravel website on a Windows lab host, with four Docker web replicas, two HA
 
 ## Architecture and connections
 
+### HTTP traffic through HAProxy
+
+```mermaid
+flowchart LR
+    Browser["Browser · localhost:38080"] --> GW["Gateway · HAProxy"]
+    GW -->|"Active · round robin"| L1["HAProxy 1"]
+    GW -->|"Active · round robin"| L2["HAProxy 2"]
+    L1 -->|"Round robin"| Web
+    L2 -->|"Round robin"| Web
+    GW -. "Backup when both LB endpoints are unavailable" .-> KSvc["Kubernetes NodePort · 30080"]
+    KSvc --> Pods["4 Kubernetes Laravel pods"]
+    subgraph Web["Shared Docker upstream pool"]
+        direction TB
+        W1["Laravel web 1"]
+        W2["Laravel web 2"]
+        W3["Laravel web 3"]
+        W4["Laravel web 4"]
+    end
+```
+
+Both load balancers use the same four upstreams. The gateway checks each load balancer's `/up` endpoint. Each load balancer checks `/up` on every web replica. The HAProxy checks run every second and require two consecutive failures to mark a target down and two successes to bring it back. `/ready` is the separate application readiness check used by Lab Control.
+
+### Shared MySQL and Redis
+
+```mermaid
+flowchart LR
+    D["4 Docker Laravel replicas"]
+    K["4 Kubernetes Laravel pods"]
+    D -->|"Application reads and writes"| M1["MAMP primary · 33101"]
+    K -->|"Application reads and writes"| M1
+    M1 -->|"Replication"| M2["MAMP replica · 33102"]
+    M1 -->|"Replication"| M3["MAMP replica · 33103"]
+    M1 -->|"Replication"| M4["MAMP replica · 33104"]
+    D -->|"redis-router:6379"| R["Redis router · HAProxy TCP"]
+    K -->|"host.docker.internal:36379"| R
+    R -->|"Sessions and cache"| P["Current writable Redis primary"]
+    S["3 Sentinel voters"] -. "Elect a primary from 3 Redis nodes" .-> P
+```
+
+MySQL replication runs behind Laravel's primary connection. Redis and MySQL are shared by both web tiers, so changing web tiers keeps the same application data and session store.
+
 | Component | How it connects | Where to check |
 | --- | --- | --- |
 | Gateway | The browser opens `http://localhost:38080`. The gateway sends traffic through the two Docker HAProxy load balancers and can fall back to the Kubernetes web tier. | Home, Status, Dashboard, `/ready` |
@@ -45,7 +86,7 @@ The screenshots show the real application running in an isolated demo environmen
 
 ### Home
 
-Open `/` for the lab overview. Follow the top navigation to Architecture, Exercises, Runbook, or Status. Choose **Log in** or **Register** to access the dashboard.
+Open `/` for the lab overview. Follow the top navigation to Architecture, Exercises, Runbook, or Status. Sign in to access the live dashboard and, with operator access, Lab Control.
 
 ![Site Reliability Lab home page](docs/images/home.png)
 
@@ -73,30 +114,6 @@ Open `/status` for the public-facing status view. Use `/ready` when you need an 
 
 ![Public status page](docs/images/status.png)
 
-### Log in
-
-Open `/login` and enter your account email and password. Once signed in, use **Dashboard**. Operators also see **Lab control**.
-
-![Login page](docs/images/login.png)
-
-### Register
-
-Open `/register`, enter your name, email, and password, then submit the form. Lab operation access is assigned separately through the operator configuration.
-
-![Registration page](docs/images/register.png)
-
-### Forgot password
-
-Open `/forgot-password`, enter your account email, and request the reset link. On a lab configured with the log mailer, the message goes to the Laravel log instead of a mailbox.
-
-![Forgot password page](docs/images/forgot-password.png)
-
-### Reset password
-
-Open the reset link you received for your own account, enter a new password, and confirm it. Use that password to log in again.
-
-![Reset password page with demo email](docs/images/reset-password.png)
-
 ### Dashboard
 
 Open `/dashboard` to see the live monitoring view. The app polls about every five seconds. Use the presence and instance details to see which web server is handling activity, and check database, Redis, and service health in the same view.
@@ -119,31 +136,49 @@ Open `/control` with an operator account. Select an operation, review the confir
 
 ![Lab Control actions and operation history](docs/images/lab-control.png)
 
-### Inventory
+### Stop, start, and restart a server
 
-Open `/inventory` to record the systems you want to track. Add a name, type, environment, and optional location. Use **Edit** or **Remove** to maintain the list. Inventory entries are records and do not provision or switch servers.
+```mermaid
+sequenceDiagram
+    actor Admin as Operator
+    participant UI as Lab Control
+    participant Worker as Windows ops worker
+    participant Docker as Docker Compose
+    participant HA as HAProxy
+    Admin->>UI: Choose Stop, Start, or Restart and confirm password
+    UI->>Worker: Queue the operation
+    Worker->>Worker: Check gateway readiness
+    opt Stop or Restart
+        Worker->>Worker: Require 2 other ready web replicas and 1 ready load balancer
+    end
+    Worker->>Docker: Run the requested action on the selected service
+    Docker-->>Worker: Service stopped or started
+    HA->>Docker: Check the affected endpoint and update routing
+    Worker->>Worker: Verify stopped state or target readiness, then check gateway
+    Worker-->>UI: Record operation outcome
+```
 
-![Infrastructure inventory](docs/images/inventory.png)
-
-### Profile
-
-Open `/settings/profile` from your account settings to update your name or email.
-
-![Profile settings](docs/images/profile.png)
-
-### Security
-
-Open `/settings/security` to change your password using your current password.
-
-![Security settings](docs/images/security.png)
-
-### Appearance
-
-Open `/settings/appearance` to choose the interface theme.
-
-![Appearance settings](docs/images/appearance.png)
+1. Open **Lab Control** and find the web server or load balancer by name. Confirm you can reach the gateway and the **Host worker** is online.
+2. Click **Stop** on one target, enter your current password, and wait for the operation to finish. A stopped web replica is removed from both balancers' healthy upstreams. A stopped balancer leaves the other balancer serving the same web pool.
+3. Check **Dashboard** and refresh the site through port `38080`. The host worker intentionally preserves two ready web replicas and one ready load balancer, so the normal switches cannot take the entire Docker entry tier offline.
+4. Click **Start** to bring the stopped service back. Once it passes its health checks, HAProxy includes it in routing again. Use **Restart** for one running service, or **Rolling restart** for the four Docker web replicas in order.
 
 ## Build and deploy vs. Publish and deploy
+
+```mermaid
+flowchart LR
+    Start["Operator confirms in Lab Control"] --> Local["Build and deploy"]
+    Start --> Publish["Publish and deploy"]
+    Local --> Checkout["Build the current checkout"]
+    Publish --> Commit["Commit with release comment"]
+    Commit --> GitHub["Push to GitHub main"]
+    GitHub --> CI{"CI passed?"}
+    CI -->|"Yes"| Exact["Build the exact commit"]
+    CI -->|"No"| Hold["Keep the current deployment"]
+    Checkout --> Rollout["Roll out to Docker and Kubernetes"]
+    Exact --> Rollout
+    Rollout --> Verify["Verify through the gateway"]
+```
 
 | | Build and deploy | Publish and deploy |
 | --- | --- | --- |
