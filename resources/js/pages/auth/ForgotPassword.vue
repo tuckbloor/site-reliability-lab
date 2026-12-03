@@ -24,10 +24,7 @@ defineProps<{
 <template>
     <Head title="Forgot password" />
 
-    <div
-        v-if="status"
-        class="mb-4 text-center text-sm font-medium text-green-600"
-    >
+    <div v-if="status" role="status" class="sre-auth-feedback">
         {{ status }}
     </div>
 
@@ -48,7 +45,7 @@ defineProps<{
 
             <div class="my-6 flex items-center justify-start">
                 <Button
-                    class="w-full"
+                    class="sre-auth-submit w-full"
                     :disabled="processing"
                     data-test="email-password-reset-link-button"
                 >

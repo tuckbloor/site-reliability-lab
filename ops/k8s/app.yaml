@@ -1,0 +1,83 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: sre-lab
+  namespace: site-reliability-lab
+spec:
+  replicas: 4
+  minReadySeconds: 5
+  selector:
+    matchLabels:
+      app: sre-lab
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 1
+      maxSurge: 1
+  template:
+    metadata:
+      labels:
+        app: sre-lab
+    spec:
+      containers:
+        - name: laravel
+          image: site-reliability-lab:local
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: http
+              containerPort: 80
+          envFrom:
+            - secretRef:
+                name: sre-lab-runtime
+          env:
+            - name: APP_INSTANCE
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.name
+            - name: REDIS_HOST
+              value: host.docker.internal
+            - name: REDIS_PORT
+              value: "36379"
+            - name: LAB_MYSQL_MONITOR_PASSWORD_FILE
+              value: /run/sre-monitor/password
+          volumeMounts:
+            - name: mysql-monitor
+              mountPath: /run/sre-monitor
+              readOnly: true
+          readinessProbe:
+            httpGet:
+              path: /up
+              port: http
+            initialDelaySeconds: 2
+            periodSeconds: 3
+          livenessProbe:
+            httpGet:
+              path: /up
+              port: http
+            initialDelaySeconds: 8
+            periodSeconds: 10
+          resources:
+            requests:
+              cpu: 75m
+              memory: 96Mi
+            limits:
+              memory: 384Mi
+      volumes:
+        - name: mysql-monitor
+          secret:
+            secretName: sre-lab-mysql-monitor
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: sre-lab
+  namespace: site-reliability-lab
+spec:
+  selector:
+    app: sre-lab
+  type: NodePort
+  ports:
+    - name: http
+      port: 80
+      targetPort: http
+      nodePort: 30080

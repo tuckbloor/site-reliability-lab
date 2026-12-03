@@ -1,0 +1,59 @@
+.sre-control-notice {
+    margin-top: 13px;
+    padding: 11px 14px;
+    border: 1px solid #bfccb4;
+    border-radius: 7px;
+    background: #eef2e7;
+    color: #2b402b;
+}
+
+.sre-control-confirm {
+    border-color: #c89270;
+    background: #fff5e9;
+}
+
+.sre-control-confirm form {
+    width: min(100%, 440px);
+}
+
+.sre-control-confirm label {
+    display: block;
+    margin-bottom: 5px;
+    font-weight: 650;
+}
+
+.sre-control-confirm [data-slot='input'] {
+    min-height: 44px;
+    border-color: #bb9f8e;
+    background: #fffdf7;
+    color: var(--sre-ink);
+}
+
+.sre-control-button {
+    border-color: #bfbdaf;
+    background: #fffaf0;
+    color: var(--sre-ink);
+}
+
+.sre-control-stop {
+    color: #8b301a;
+}
+.sre-control-actions {
+    gap: 8px;
+}
+.sre-control-actions > button {
+    min-height: 38px;
+}
+
+.sre-control-task {
+    display: grid;
+    justify-items: start;
+    gap: 9px;
+}
+
+.sre-control-task h3 {
+    font-size: 1.17rem;
+}
+.sre-control-task button {
+    align-self: end;
+}

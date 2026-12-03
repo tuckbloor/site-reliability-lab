@@ -29,9 +29,9 @@ defineOptions({
         v-bind="store.form()"
         :reset-on-success="['password', 'password_confirmation']"
         v-slot="{ errors, processing }"
-        class="flex flex-col gap-6"
+        class="flex flex-col gap-5"
     >
-        <div class="grid gap-6">
+        <div class="grid gap-4">
             <div class="grid gap-2">
                 <Label for="name">Name</Label>
                 <Input
@@ -91,7 +91,7 @@ defineOptions({
 
             <Button
                 type="submit"
-                class="mt-2 w-full"
+                class="sre-auth-submit mt-2 w-full"
                 tabindex="5"
                 :disabled="processing"
                 data-test="register-user-button"

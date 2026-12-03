@@ -10,5 +10,6 @@ export type User = {
 };
 
 export type Auth = {
+    canOperateLab: boolean;
     user: User;
 };

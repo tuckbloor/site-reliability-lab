@@ -34,7 +34,7 @@ const inputEmail = ref(props.email);
         :reset-on-success="['password', 'password_confirmation']"
         v-slot="{ errors, processing }"
     >
-        <div class="grid gap-6">
+        <div class="grid gap-4">
             <div class="grid gap-2">
                 <Label for="email">Email</Label>
                 <Input
@@ -78,7 +78,7 @@ const inputEmail = ref(props.email);
 
             <Button
                 type="submit"
-                class="mt-4 w-full"
+                class="sre-auth-submit mt-4 w-full"
                 :disabled="processing"
                 data-test="reset-password-button"
             >

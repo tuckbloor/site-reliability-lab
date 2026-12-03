@@ -1,0 +1,172 @@
+x-web: &web
+  image: site-reliability-lab:local
+  restart: unless-stopped
+  env_file: ./infrastructure/local/runtime.env
+  volumes:
+    - ./infrastructure/local/mysql/monitor-password:/run/sre-monitor/password:ro
+  depends_on:
+    redis-router:
+      condition: service_started
+
+x-balancer: &balancer
+  image: haproxy:3.0-alpine
+  restart: unless-stopped
+  volumes:
+    - ./ops/haproxy.cfg:/usr/local/etc/haproxy/haproxy.cfg:ro
+  depends_on:
+    - web-1
+    - web-2
+    - web-3
+    - web-4
+
+x-redis-node: &redis-node
+  image: redis:7.4-alpine
+  restart: unless-stopped
+  command: ["sh", "/etc/sre/redis-node.sh"]
+  healthcheck:
+    test: ["CMD", "redis-cli", "ping"]
+    interval: 3s
+    timeout: 2s
+    retries: 10
+
+x-redis-sentinel: &redis-sentinel
+  image: redis:7.4-alpine
+  restart: unless-stopped
+  command: ["sh", "/etc/sre/redis-sentinel.sh"]
+
+services:
+  redis:
+    networks:
+      redis-backplane:
+        ipv4_address: 10.253.251.11
+    <<: *redis-node
+    environment:
+      REDIS_NODE: 10.253.251.11
+    volumes:
+      - redis-data:/data
+      - ./ops/redis-node.sh:/etc/sre/redis-node.sh:ro
+  redis-replica-1:
+    networks:
+      redis-backplane:
+        ipv4_address: 10.253.251.12
+    <<: *redis-node
+    environment:
+      REDIS_NODE: 10.253.251.12
+      REDIS_INITIAL_UPSTREAM: 10.253.251.11
+    volumes:
+      - redis-replica-1-data:/data
+      - ./ops/redis-node.sh:/etc/sre/redis-node.sh:ro
+  redis-replica-2:
+    networks:
+      redis-backplane:
+        ipv4_address: 10.253.251.13
+    <<: *redis-node
+    environment:
+      REDIS_NODE: 10.253.251.13
+      REDIS_INITIAL_UPSTREAM: 10.253.251.11
+    volumes:
+      - redis-replica-2-data:/data
+      - ./ops/redis-node.sh:/etc/sre/redis-node.sh:ro
+  redis-sentinel-1:
+    networks:
+      redis-backplane:
+        ipv4_address: 10.253.251.21
+    <<: *redis-sentinel
+    environment:
+      SENTINEL_NODE: 10.253.251.21
+    volumes:
+      - redis-sentinel-1-data:/data
+      - ./ops/redis-sentinel.sh:/etc/sre/redis-sentinel.sh:ro
+  redis-sentinel-2:
+    networks:
+      redis-backplane:
+        ipv4_address: 10.253.251.22
+    <<: *redis-sentinel
+    environment:
+      SENTINEL_NODE: 10.253.251.22
+    volumes:
+      - redis-sentinel-2-data:/data
+      - ./ops/redis-sentinel.sh:/etc/sre/redis-sentinel.sh:ro
+  redis-sentinel-3:
+    networks:
+      redis-backplane:
+        ipv4_address: 10.253.251.23
+    <<: *redis-sentinel
+    environment:
+      SENTINEL_NODE: 10.253.251.23
+    volumes:
+      - redis-sentinel-3-data:/data
+      - ./ops/redis-sentinel.sh:/etc/sre/redis-sentinel.sh:ro
+  redis-router:
+    networks: [default, redis-backplane]
+    image: haproxy:3.0-alpine
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:36379:6379"
+    volumes:
+      - ./ops/redis-router.cfg:/usr/local/etc/haproxy/haproxy.cfg:ro
+  web-1:
+    <<: *web
+    ports: ["127.0.0.1:38181:80"]
+    environment:
+      APP_INSTANCE: web-1
+  web-2:
+    <<: *web
+    ports: ["127.0.0.1:38182:80"]
+    environment:
+      APP_INSTANCE: web-2
+  web-3:
+    <<: *web
+    ports: ["127.0.0.1:38183:80"]
+    environment:
+      APP_INSTANCE: web-3
+  web-4:
+    <<: *web
+    ports: ["127.0.0.1:38184:80"]
+    environment:
+      APP_INSTANCE: web-4
+  lb-1:
+    <<: *balancer
+    ports: ["127.0.0.1:38081:8080"]
+  lb-2:
+    <<: *balancer
+    ports: ["127.0.0.1:38082:8080"]
+
+  gateway:
+    image: haproxy:3.0-alpine
+    restart: unless-stopped
+    ports: ["127.0.0.1:38080:8080"]
+    volumes:
+      - ./ops/gateway.cfg:/usr/local/etc/haproxy/haproxy.cfg:ro
+    depends_on:
+      - lb-1
+      - lb-2
+
+  observer:
+    image: site-reliability-lab:local
+    user: www-data
+    restart: unless-stopped
+    env_file: ./infrastructure/local/runtime.env
+    environment:
+      LAB_PROBE_URL: http://gateway:8080/ready
+    command: ["php", "artisan", "schedule:work", "--no-interaction"]
+    depends_on:
+      redis-router:
+        condition: service_started
+      gateway:
+        condition: service_started
+
+volumes:
+  redis-data:
+  redis-replica-1-data:
+  redis-replica-2-data:
+  redis-sentinel-1-data:
+  redis-sentinel-2-data:
+  redis-sentinel-3-data:
+
+networks:
+  redis-backplane:
+    internal: true
+    ipam:
+      config:
+        - subnet: 10.253.251.0/24

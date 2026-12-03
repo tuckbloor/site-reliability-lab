@@ -1,0 +1,12 @@
+services:
+  gateway:
+    networks:
+      - default
+      - kubernetes
+    volumes:
+      - ./ops/gateway-k8s.cfg:/usr/local/etc/haproxy/haproxy.cfg:ro
+
+networks:
+  kubernetes:
+    external: true
+    name: kind

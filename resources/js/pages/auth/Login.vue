@@ -28,10 +28,7 @@ defineProps<{
 <template>
     <Head title="Log in" />
 
-    <div
-        v-if="status"
-        class="mb-4 text-center text-sm font-medium text-green-600"
-    >
+    <div v-if="status" role="status" class="sre-auth-feedback">
         {{ status }}
     </div>
 
@@ -39,9 +36,9 @@ defineProps<{
         v-bind="store.form()"
         :reset-on-success="['password']"
         v-slot="{ errors, processing }"
-        class="flex flex-col gap-6"
+        class="flex flex-col gap-5"
     >
-        <div class="grid gap-6">
+        <div class="grid gap-4">
             <div class="grid gap-2">
                 <Label for="email">Email address</Label>
                 <Input
@@ -89,7 +86,7 @@ defineProps<{
 
             <Button
                 type="submit"
-                class="mt-4 w-full"
+                class="sre-auth-submit mt-4 w-full"
                 :tabindex="4"
                 :disabled="processing"
                 data-test="login-button"

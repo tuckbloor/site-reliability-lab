@@ -29,10 +29,30 @@ jobs:
       - name: Setup Node
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
-          node-version: '22'
+          node-version: '24'
 
-      - name: Setup Application
-        run: composer setup
+      - name: Install Laravel
+        run: |
+          composer install --no-interaction --prefer-dist --no-progress
+          cp .env.example .env
+          php artisan key:generate --no-interaction
 
-      - name: Run CI Checks
-        run: composer ci:check
+      - name: Build frontend
+        env:
+          CACHE_STORE: array
+          SESSION_DRIVER: array
+        run: |
+          npm ci
+          npm run types:check
+          npm run build
+
+      - name: Verify application
+        run: |
+          php vendor/bin/phpstan analyse --no-progress --memory-limit=512M
+          php artisan test --compact
+
+      - name: Build deployable image
+        run: docker build --tag site-reliability-lab:ci .
+
+      - name: Smoke test image
+        run: docker run --rm site-reliability-lab:ci php artisan route:list --path=control --no-interaction

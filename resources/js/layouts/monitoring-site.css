@@ -1,0 +1,215 @@
+.sre-monitor-shell {
+    padding-block: 30px 54px;
+}
+
+.sre-monitor-banner {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: flex-end;
+    gap: 20px;
+    padding: clamp(20px, 4vw, 38px);
+    border-radius: 10px;
+    background: var(--sre-night);
+    color: #fffaf0;
+}
+
+.sre-monitor-banner h1 {
+    font-size: clamp(2.3rem, 5vw, 4.3rem);
+}
+
+.sre-monitor-banner p {
+    margin-top: 9px;
+    color: #d7d9cd;
+}
+
+.sre-monitor-checks {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    margin-block: 19px 26px;
+    border-block: 1px solid var(--sre-edge);
+}
+
+.sre-monitor-checks > div {
+    padding: 16px min(2vw, 22px);
+}
+
+.sre-monitor-checks > div + div {
+    border-left: 1px solid var(--sre-edge);
+}
+
+.sre-monitor-checks dt {
+    color: var(--sre-muted);
+    font-size: 0.86rem;
+}
+
+.sre-monitor-checks dd {
+    margin: 1px 0 0;
+    font-weight: 700;
+    font-size: clamp(1.3rem, 4vw, 2.2rem);
+    line-height: 1.2;
+}
+
+.sre-monitor-section {
+    margin-top: 26px;
+}
+
+.sre-monitor-section h2 {
+    margin-bottom: 15px;
+    font-size: clamp(1.55rem, 3vw, 2.05rem);
+}
+
+.sre-monitor-section-heading {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 6px 16px;
+    margin-bottom: 12px;
+}
+
+.sre-monitor-section-heading h2 {
+    margin-bottom: 0;
+}
+
+.sre-monitor-connection {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 12px;
+}
+
+.sre-monitor-box {
+    min-width: 0;
+    border: 1px solid var(--sre-edge);
+    border-radius: 8px;
+    padding: 15px;
+    background: #fffdf7;
+}
+
+.sre-monitor-box dt,
+.sre-monitor-note {
+    color: var(--sre-muted);
+    font-size: 0.89rem;
+}
+
+.sre-monitor-box dd {
+    margin: 3px 0 0;
+    overflow-wrap: anywhere;
+    font-size: 1rem;
+    font-weight: 650;
+}
+
+.sre-monitor-table-wrap {
+    overflow-x: auto;
+    border: 1px solid var(--sre-edge);
+    border-radius: 8px;
+    background: #fffdf7;
+}
+
+.sre-monitor-table {
+    width: 100%;
+    min-width: 625px;
+    text-align: left;
+    border-collapse: collapse;
+    font-size: 0.93rem;
+}
+
+.sre-monitor-table th,
+.sre-monitor-table td {
+    padding: 11px 14px;
+}
+.sre-monitor-table thead {
+    background: #f0ede4;
+}
+.sre-monitor-table thead th {
+    color: var(--sre-muted);
+    font-weight: 600;
+}
+.sre-monitor-table tbody th {
+    font-weight: 650;
+}
+.sre-monitor-table tbody tr + tr {
+    border-top: 1px solid var(--sre-edge);
+}
+
+.sre-monitor-state {
+    display: inline-flex;
+    padding: 3px 8px;
+    border-radius: 5px;
+    background: #eeeae0;
+    color: #534b3f;
+    font-size: 0.78rem;
+    font-weight: 700;
+    white-space: nowrap;
+}
+
+.sre-monitor-state[data-online='true'] {
+    background: #e0edde;
+    color: #255038;
+}
+.sre-monitor-state[data-online='false'] {
+    background: #f3e4db;
+    color: #82351f;
+}
+
+.sre-monitor-services {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 12px;
+}
+
+.sre-monitor-card-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 10px;
+    margin-bottom: 12px;
+}
+
+.sre-monitor-card-header h3 {
+    margin-top: 4px;
+    font-size: 1.1rem;
+    line-height: 1.2;
+    overflow-wrap: anywhere;
+}
+
+.sre-monitor-mono {
+    font-family: ui-monospace, monospace;
+    overflow-wrap: anywhere;
+}
+.sre-monitor-alert {
+    margin-top: 12px;
+    padding: 12px;
+    border: 1px solid #deb5a6;
+    border-radius: 7px;
+    color: #82351f;
+}
+.sre-monitor-editor {
+    margin-top: 20px;
+    background: #f1eee5;
+}
+.sre-monitor-editor h2 {
+    margin-bottom: 12px;
+    font-size: 1.45rem;
+}
+.sre-monitor-editor input[data-slot='input'] {
+    background: #fffdf7;
+    color: var(--sre-ink);
+    border-color: var(--sre-edge);
+}
+
+@media (max-width: 800px) {
+    .sre-monitor-services {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+@media (max-width: 580px) {
+    .sre-monitor-connection,
+    .sre-monitor-services {
+        grid-template-columns: 1fr;
+    }
+    .sre-monitor-checks > div {
+        padding-inline: 6px;
+    }
+}
