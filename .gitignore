@@ -1,0 +1,86 @@
+# PHP and Laravel
+/.phpunit.cache
+/bootstrap/ssr
+/vendor
+/storage/*.key
+/storage/pail
+.phpunit.result.cache
+.phpactor.json
+/auth.json
+
+# Environment files and secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+/secrets/
+/infrastructure/secrets/
+!/infrastructure/secrets/.gitkeep
+
+# Node and frontend
+/node_modules
+/public/build
+/public/fonts-manifest.dev.json
+/public/hot
+/public/storage
+/resources/js/actions
+/resources/js/routes
+/resources/js/wayfinder
+npm-debug.log
+yarn-error.log
+
+# Local databases
+/database/*.sqlite
+/database/*.sqlite-shm
+/database/*.sqlite-wal
+
+# Infrastructure local configuration
+/docker-compose.override.yml
+/compose.override.yaml
+/kubeconfig
+/kubeconfig.yaml
+/kubeconfig.yml
+/.kube/
+/infrastructure/local/
+/backups/
+
+# Test and monitoring output
+/coverage/
+/test-results/
+/playwright-report/
+/labs/results/
+
+# Operating systems
+.DS_Store
+Thumbs.db
+
+# Homestead
+Homestead.json
+Homestead.yaml
+
+# IDE configuration
+/.fleet
+/.idea
+/.nova
+/.vscode
+/.zed
+
+# Local AI tooling
+/.agents
+/.amp
+/.claude
+/.codex
+/.cursor
+/.factory
+/.grok
+/.junie
+/.kiro
+/.pi
+/.mcp.json
+/CLAUDE.md
+/boost.json
+/opencode.json
+/opencode.jsonc
